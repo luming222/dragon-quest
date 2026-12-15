@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/terrace.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/earth_pass.gd" id="2"]
+[ext_resource type="Script" path="res://combat/combat_manager.gd" id="3"]
+[ext_resource type="PackedScene" path="res://assets/earth/ming.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/earth/walker.glb" id="5"]
+[ext_resource type="Script" path="res://scripts/traveler.gd" id="6"]
+
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.35
+height = 1.8
+
+[node name="EarthPass" type="Node3D"]
+script = ExtResource("2")
+
+[node name="Terrace" type="Node3D" parent="."]
+script = ExtResource("1")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+fov = 46.0
+
+[node name="CombatManager" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Ming" parent="." instance=ExtResource("4")]
+position = Vector3(2.27, 0, -1.45)
+rotation = Vector3(0, -0.42, 0)
+scale = Vector3(0.93, 0.93, 0.93)
+
+[node name="Player" type="CharacterBody3D" parent="."]
+script = ExtResource("6")
+
+[node name="Model" parent="Player" instance=ExtResource("5")]
+position = Vector3(0,-0.9,0)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+shape = SubResource("capsule")
+
+[node name="MeleeArea" type="Area3D" parent="Player"]
+monitoring = false
+monitorable = false

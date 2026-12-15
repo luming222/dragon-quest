@@ -40,8 +40,7 @@ func open_clash_window(actor: Node, duration: float = 0.8) -> void:
 		return
 	_clash_windows[id] = {
 		"actor": actor,
-		"end_time": Time.get_ticks_msec() + int(duration * 1000.0),
-		"resonated": false
+		"remaining": duration
 	}
 	clash_window_started.emit(actor)
 
@@ -56,9 +55,7 @@ func register_resonance(actor: Node) -> bool:
 	var id := actor.get_instance_id()
 	if not _clash_windows.has(id):
 		return false
-	var data: Dictionary = _clash_windows[id]
-	data["resonated"] = true
-	_clash_windows[id] = data
+	_clash_windows.erase(id)
 	if actor.has_method("get_element_state"):
 		var element_state: Dictionary = actor.call("get_element_state")
 		var element_name := String(element_state.get("name", "Fire"))
@@ -66,7 +63,15 @@ func register_resonance(actor: Node) -> bool:
 		var stacks := get_element_stacks_for_actor(actor, element)
 		resonance_triggered.emit(actor, element, stacks)
 		clear_element_stacks_for_actor(actor, element)
+	clash_window_ended.emit(actor, true)
 	return true
+
+func time_remaining(actor: Node) -> float:
+	return _clash_windows.get(actor.get_instance_id(), {}).get("remaining", 0.0)
+
+func _exit_tree() -> void:
+	if _hitstop_active:
+		Engine.time_scale = _saved_time_scale
 
 func request_hitstop(duration: float = 0.06, time_scale: float = 0.1) -> void:
 	if _hitstop_active:
@@ -149,17 +154,13 @@ func _element_name_to_id(name: String) -> int:
 		_:
 			return 0
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _clash_windows.is_empty():
 		return
-	var now := Time.get_ticks_msec()
-	var to_remove: Array = []
 	for id in _clash_windows.keys():
 		var data: Dictionary = _clash_windows[id]
-		if now >= data["end_time"]:
-			var actor: Node = data["actor"]
-			var success := bool(data["resonated"])
-			clash_window_ended.emit(actor, success)
-			to_remove.append(id)
-	for id in to_remove:
-		_clash_windows.erase(id)
+		data.remaining -= delta
+		if data.remaining <= 0.0:
+			_clash_windows.erase(id)
+			if is_instance_valid(data.actor):
+				clash_window_ended.emit(data.actor, false)
