@@ -369,6 +369,9 @@ func _goal() -> void:
 			value = "三灯重明"
 			var trip := "乘船返渡" if game.on_island else ("标记处" if game.waypoint!=Vector3.INF else "白芦渡乘船")
 			detail = trip+"    %d 尺"%ceili(game.distance()*3.)
+		if game.near_mill() or game.waypoint==Region.Creek.WINCH:
+			value = "听竹涧 · 水磨"
+			detail = ("水车运转中" if game.journey.mill_open else "闸门已落") if game.near_mill() else "溪闸    %d 尺"%ceili(game.distance()*3.)
 	_strip(Rect2(12,y-25,242,66),Color("111c23bb"),21.)
 	_gem(Vector2(43,y+6),10)
 	_text(Vector2(65,y+1),value,22,GOLD,false,true)
@@ -706,6 +709,8 @@ func _input(event: InputEvent) -> void:
 
 func _district() -> String:
 	var p: Vector3 = game.survey_point if game.survey else hero.position
+	if Region.Creek.GROVE.has_point(Vector2(p.x,p.z)):
+		return "听竹涧"
 	if p.z>=Region.Lake.START:
 		if Vector2(p.x,p.z).distance_to(Region.Lake.ISLAND)<=9.:
 			return "澄心塔"
@@ -830,7 +835,7 @@ func _pin(p: Vector2) -> void:
 		if not _passable(pos):
 			return
 		game.waypoint = pos
-		for site in Region.CAMPS+Region.CHESTS+Region.MARKS+[Region.VAULT,Region.Lake.PIER]+game.road.lake.sites:
+		for site in Region.CAMPS+Region.CHESTS+Region.MARKS+[Region.VAULT,Region.Lake.PIER,Region.Creek.WINCH]+game.road.lake.sites:
 			if game.waypoint.distance_to(site)<4.:
 				game.waypoint = site
 				break
@@ -857,9 +862,12 @@ func _atlas(full: bool) -> void:
 				_gem(pt,7,[GOLD,CYAN,Color.WHITE][i])
 				_text(pt+Vector2(21,6),["未燃风灯","已燃风灯","行者"][i],17)
 		for i in (0 if south else 5):
-			var pt := col+Vector2(7,147+i*38)
+			var pt := col+Vector2(7,137+i*31)
 			_gem(pt,7,[Color("fa7650"),Color("83c5a4"),GOLD,CYAN,Color.WHITE][i])
 			_text(pt+Vector2(21,6),["敌营","已肃清","祈愿","宝箱","行者"][i],17)
+		if not south:
+			_mill_icon(col+Vector2(7,292),8.)
+			_text(col+Vector2(28,298),"水磨 · "+("已开闸" if game.journey.mill_open else "已落闸"),17)
 		_button("map",Rect2(c+Vector2(363,-248),Vector2(48,46)),"×")
 		_button("other_shore",Rect2(col+Vector2(0,314),Vector2(162,40)),"北望照影江" if south else "南下镜湖")
 		if game.waypoint!=Vector3.INF:
@@ -894,6 +902,39 @@ func _lake_atlas(rect: Rect2, full: bool) -> void:
 		if full:
 			_text(pt+Vector2(0,33),Region.Lake.NAMES[i],20,PALE,true,true)
 
+func _mill_icon(at: Vector2,r: float) -> void:
+	var tint := CYAN if game.journey.mill_open else GOLD
+	draw_circle(at,r+2.,INK)
+	draw_arc(at,r,0.,TAU,24,tint,1.6,true)
+	for i in 4:
+		var spoke := Vector2.from_angle(i*PI/4.)*r
+		draw_line(at-spoke,at+spoke,tint,1.,true)
+
+func _creek_atlas(rect: Rect2,full: bool) -> void:
+	var shore := PackedVector2Array()
+	for x in range(-80,-29):
+		var z := Region.Creek.center_z(x)
+		var dx := x-clampf(x,-75.,-35.)
+		var radius := sqrt(26.-dx*dx)
+		shore.append(_map_pos(rect,Vector3(x,0,z-radius+.39*sin(x*1.81))))
+		shore.insert(0,_map_pos(rect,Vector3(x,0,z+radius+.58*cos(x*1.23))))
+	draw_colored_polygon(shore,Color("3976769b"))
+	draw_polyline(shore,Color("3d5447bb"),1.,true)
+	var span := Region.Creek.BRIDGE
+	var top := _map_pos(rect,span-Vector3.BACK*9.)
+	var end := _map_pos(rect,span+Vector3.BACK*9.)
+	var width := rect.size.x*3.7/164.
+	draw_line(top,end,Color("583122"),width+2.)
+	draw_line(top,end,Color("c8965e"),width)
+	if full:
+		for i in 9:
+			var p := top.lerp(end,(i+.5)/9.)
+			draw_line(p-Vector2(width*.5,0),p+Vector2(width*.5,0),Color("75462d"))
+	var mill := _map_pos(rect,Region.Creek.WINCH)
+	_mill_icon(mill,8. if full else 3.)
+	if full:
+		_text(mill+Vector2(-10,23),"水磨",16,PALE,true,true)
+
 func _river_atlas(rect: Rect2,full: bool) -> void:
 	# Match the hand-painted banks to the playable water mask.
 	var banks := [0.,.371795,.5,1.]
@@ -908,6 +949,7 @@ func _river_atlas(rect: Rect2,full: bool) -> void:
 	for z in [-68.,-9.,32.]:
 		draw_dashed_line(_map_pos(rect,Vector3(-51,0,z)),_map_pos(rect,Vector3(51,0,z)),Color("48241f7a"),1.5,5.)
 	var river := _map_pos(rect,Vector3(0,0,-50))
+	_creek_atlas(rect,full)
 	for x in Region.BRIDGES:
 		var top := _map_pos(rect,Vector3(x,0,-50))
 		var end := _map_pos(rect,Vector3(x,0,-30))

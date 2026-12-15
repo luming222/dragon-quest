@@ -42,6 +42,8 @@ var recovered := false
 var cleared := 0
 var beacons := {}
 var tower_solved := false
+var mill_open := false
+var mill_rewarded := false
 
 func _init(actor, store_path: String) -> void:
 	hero = actor
@@ -79,6 +81,8 @@ func _load_file(file: String) -> bool:
 	shards = maxi(0,int(data.shards))
 	cleared = maxi(0,int(data.cleared))
 	tower_solved = data.get("tower_solved",false)==true
+	mill_open = data.get("mill_open",false)==true
+	mill_rewarded = data.get("mill_rewarded",false)==true
 	if data.get("beacons") is Array:
 		for id in data.beacons:
 			if id is String:
@@ -110,7 +114,8 @@ func save() -> void:
 		return
 	file.store_string(JSON.stringify({"version":1,"level":level,"xp":xp,"shards":shards,
 		"traits":traits,"bag":bag,"equipped":equipped,"active_weapon":active_weapon,"cleared":cleared,
-		"beacons":beacons.keys(),"tower_solved":tower_solved}))
+		"beacons":beacons.keys(),"tower_solved":tower_solved,
+		"mill_open":mill_open,"mill_rewarded":mill_rewarded}))
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -144,6 +149,16 @@ func solve_tower() -> String:
 		return ""
 	tower_solved = true
 	var reward := collect("citadel_core")
+	save()
+	return reward
+
+func toggle_mill() -> String:
+	mill_open = not mill_open
+	var reward := ""
+	if mill_open and not mill_rewarded:
+		mill_rewarded = true
+		shards += 5
+		reward = collect("dew")+"    灵砂 +5"
 	save()
 	return reward
 

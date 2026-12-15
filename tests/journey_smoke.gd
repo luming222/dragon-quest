@@ -61,6 +61,8 @@ func _run() -> void:
 	check(bare.switch_weapon(1) and bare.equipped.weapon=="breaker_lance","switch restores matching soul")
 	var old_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	old_save.erase("active_weapon")
+	old_save.erase("mill_open")
+	old_save.erase("mill_rewarded")
 	file = FileAccess.open(path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(old_save))
 	file.close()
@@ -78,6 +80,13 @@ func _run() -> void:
 	rekindled.solve_tower()
 	var solved := Journey.new(hero,path)
 	check(solved.tower_solved and solved.solve_tower()=="" and solved.bag.has("citadel_core"),"persist tower")
+	check(not legacy.mill_open and not legacy.mill_rewarded,"legacy mill starts closed")
+	var before: int = solved.shards
+	check(solved.toggle_mill()!="" and solved.shards==before+5,"mill first open")
+	var opened := Journey.new(hero,path)
+	check(opened.mill_open and opened.toggle_mill()=="","persist and close mill")
+	var closed := Journey.new(hero,path)
+	check(not closed.mill_open and closed.toggle_mill()=="" and closed.shards==before+5,"no double mill reward")
 	for ext in ["",".bak",".tmp"]:
 		if FileAccess.file_exists(path+ext):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path+ext))

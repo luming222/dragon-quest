@@ -3,6 +3,7 @@ extends Node
 var music := AudioStreamPlayer.new()
 var wind := AudioStreamPlayer.new()
 var waves := AudioStreamPlayer.new()
+var mill := AudioStreamPlayer3D.new()
 var muted := false
 var clips := {}
 var closing := false
@@ -12,6 +13,7 @@ func _ready() -> void:
 	add_child(music)
 	add_child(wind)
 	add_child(waves)
+	add_child(mill)
 	if AudioServer.get_driver_name()=="Dummy" and not OS.has_feature("movie"):
 		return
 	restore_quit = get_tree().auto_accept_quit
@@ -20,10 +22,17 @@ func _ready() -> void:
 	music.volume_db = -7.
 	music.finished.connect(music.play)
 	music.play()
-	for cue in ["dash","swing","fire","water","earth","hurt","step","guard","clash","select","warning","deny","victory","bell"]:
+	for cue in ["dash","swing","fire","water","earth","hurt","step","guard","clash","select","warning","deny","victory","bell","board_step","ford_step"]:
 		clips[cue] = load("res://assets/earth/sound/%s.wav"%cue)
 	_loop(wind,preload("res://assets/earth/sound/ridge_wind.wav"))
 	_loop(waves,preload("res://assets/earth/sound/lapping.wav"))
+	mill.position = preload("res://world/bamboo_creek.gd").HUB
+	mill.max_distance = 32.
+	mill.unit_size = 6.
+	mill.stream = preload("res://assets/earth/sound/mill_turn.wav")
+	mill.volume_db = -80.
+	mill.finished.connect(mill.play)
+	mill.play()
 
 func _loop(node: AudioStreamPlayer, clip: AudioStreamWAV) -> void:
 	node.stream = clip
@@ -31,13 +40,15 @@ func _loop(node: AudioStreamPlayer, clip: AudioStreamWAV) -> void:
 	node.finished.connect(node.play)
 	node.play()
 
-func ambience(at: Vector3, shore: float, dt: float) -> void:
+func ambience(at: Vector3, shore: float, dt: float, rotation_speed := 0.) -> void:
 	if closing or clips.is_empty():
 		return
 	var high := smoothstep(2.,14.,at.y)
 	var river := absf(at.z+40.)
 	var water := 1.-smoothstep(1.,18.,minf(shore,river))
 	var fade := 1.-exp(-dt*3.)
+	mill.volume_linear = rotation_speed*.54
+	mill.pitch_scale = maxf(.28,rotation_speed)
 	wind.volume_linear = lerpf(wind.volume_linear,.012+.18*high,fade)
 	waves.volume_linear = lerpf(waves.volume_linear,.24*water,fade)
 	music.volume_db = lerpf(music.volume_db,-7.-4.*maxf(high,water),fade)
@@ -46,7 +57,7 @@ func toggle() -> void:
 	muted = not muted
 	music.stream_paused = muted
 	for node in get_children():
-		if node==wind or node==waves:
+		if node==wind or node==waves or node==mill:
 			node.stream_paused = muted
 		elif node!=music:
 			node.queue_free()

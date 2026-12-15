@@ -3,8 +3,10 @@ uniform sampler2D paving : source_color, repeat_enable, filter_linear_mipmap_ani
 uniform sampler2D ground : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D soil_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec2 p;
+varying float height;
 void vertex() {
 	p = (MODEL_MATRIX * vec4(VERTEX,1.)).xz;
+	height = VERTEX.y;
 }
 void fragment() {
 	if (abs(p.y+40.)<10.) discard;
@@ -37,6 +39,11 @@ void fragment() {
 	NORMAL_MAP_DEPTH = mix(.14,.55,moss);
 	ROUGHNESS = .91;
 	SPECULAR = .24;
+	if (height<-.002) {
+		float wet = smoothstep(.0,.14,-height);
+		ALBEDO = mix(ALBEDO,dust*vec3(.42,.56,.48),wet);
+		ROUGHNESS = mix(.91,.31,wet);
+	}
 	if (fort) {
 		ALBEDO = mix(pavement*vec3(.69,.52,.46),vec3(.56,.145,.046),border);
 		ROUGHNESS = .62;

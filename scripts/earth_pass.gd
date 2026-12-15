@@ -87,6 +87,7 @@ func _ready() -> void:
 			road.lake.illuminate(i,true)
 	notes = 3 if journey.tower_solved else 0
 	road.lake.chord(notes)
+	road.creek.set_open(journey.mill_open,true)
 	loot_since = journey.level
 	Pose.dress(ming,true)
 	companion = Pose.new(ming)
@@ -120,7 +121,8 @@ func _process(delta: float) -> void:
 		_sail(delta)
 	var visual: Vector3 = player.render_motion(delta)
 	var bank := Vector2(visual.x,visual.z)
-	sound.ambience(visual,maxf(0.,Terrace.Lake.radius(bank)-Terrace.Lake.shoreline(bank)),delta)
+	var lake_distance := maxf(0.,Terrace.Lake.radius(bank)-Terrace.Lake.shoreline(bank))
+	sound.ambience(visual,minf(lake_distance,Terrace.Creek.distance_to_water(bank)),delta,road.creek.speed)
 	_camera(delta,visual)
 	road.follow(visual,cam.position,delta)
 	transition = maxf(transition-delta,0.)
@@ -364,7 +366,12 @@ func _sail(dt: float) -> void:
 		player.resume_delay = .22
 		hud.notice("澄心塔" if on_island else "白芦渡",1.7)
 
+func near_mill() -> bool:
+	return player.position.distance_to(Terrace.Creek.WINCH+Vector3.UP)<2.85
+
 func target() -> Vector3:
+	if near_mill():
+		return Terrace.Creek.WINCH
 	var bell := nearby_bell()
 	if bell>=0:
 		return Terrace.Lake.BELLS[bell]
@@ -478,6 +485,8 @@ func nearby_chest() -> int:
 	return -1
 
 func interact_label() -> String:
+	if near_mill():
+		return "落闸" if journey.mill_open else "开闸"
 	var bell := nearby_bell()
 	if bell>=0:
 		return "鸣钟 · "+Terrace.Lake.NOTES[bell]
@@ -497,6 +506,14 @@ func distance() -> float:
 
 func interact() -> void:
 	if state!=State.EXPLORE or transition>0. or crossing:
+		return
+	if near_mill():
+		var reward: String = journey.toggle_mill()
+		road.creek.set_open(journey.mill_open)
+		sound.play("water" if journey.mill_open else "guard",.73)
+		hud.notice("竹涧水车重转" if journey.mill_open else "溪闸已落",1.7)
+		if not reward.is_empty():
+			loot(reward)
 		return
 	var bell := nearby_bell()
 	if bell>=0:

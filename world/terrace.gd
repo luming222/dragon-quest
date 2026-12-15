@@ -15,6 +15,8 @@ const CHESTS := [Vector3(-10,0,1),Vector3(-71,0,-73),Vector3(68,0,-20),
 	Vector3(-63,0,36),Vector3(66,0,-95),Vector3(8,0,40)]
 const VAULT := Vector3(0,0,-100)
 const Lake = preload("res://world/mirror_lake.gd")
+const Creek = preload("res://world/bamboo_creek.gd")
+var creek := Creek.new()
 const BOUNDS := Rect2(-82,-108,164,348)
 var lake := Lake.new()
 const BRIDGES := [-51.,0.,51.]
@@ -83,6 +85,8 @@ func _ready() -> void:
 	add_child(lake)
 	lake.build(self)
 	lake.quality(rich)
+	add_child(creek)
+	creek.build(self)
 	add_child(fill)
 	fill.light_color = Color("ffe1c1")
 	fill.omni_range = 4.
@@ -222,6 +226,10 @@ func _wilderness() -> void:
 				break
 		if not clear:
 			continue
+		if Creek.GROVE.has_point(Vector2(p.x,p.z)):
+			rng.randf()
+			rng.randf()
+			continue
 		if p.x>22 and p.z<12 and p.z> -29 or i%4==0:
 			var height := rng.randf_range(2.,12.)
 			var stone := _rock(p-Vector3.UP*.22,Vector3(4.2,height,4.))
@@ -232,6 +240,10 @@ func _wilderness() -> void:
 	for i in 64:
 		var p := Vector3(rng.randf_range(-78.,-26.),0.,rng.randf_range(-27.,17.))
 		if p.z> -25. and absf(p.x+51.)>10. and absf(p.z+9.)>3.5 and p.distance_to(CAIRN)>4.:
+			if Creek.GROVE.has_point(Vector2(p.x,p.z)):
+				rng.randf()
+				rng.randf()
+				continue
 			_tree(p,rng.randf_range(.83,1.42),true)
 
 func follow(at: Vector3, eye: Vector3, dt: float) -> void:
@@ -269,6 +281,10 @@ func follow(at: Vector3, eye: Vector3, dt: float) -> void:
 		env.fog_density = .009+cool*.003+dusk*.002
 		env.fog_light_color = Color("dddcd4").lerp(Color("b1cbd2"),cool).lerp(Color("b3acb1"),dusk)
 		env.ambient_light_color = Color("a1c6d7").lerp(Color("7a98c2"),dusk)
+		var shade := 1.-smoothstep(3.,17.,Creek.distance_to_water(Vector2(at.x,z)))
+		sun.light_color = sun.light_color.lerp(Color("e6ffda"),shade*.79)
+		env.fog_light_color = env.fog_light_color.lerp(Color("a1cbc4"),shade)
+		env.fog_density += shade*.005
 		if z>48.:
 			var lake_mix := smoothstep(48.,92.,z)
 			var sunset := smoothstep(150.,208.,z)
@@ -452,18 +468,15 @@ func _land() -> void:
 		panel.rotation.y = i*PI*.5
 		panel.position = Vector3(0,-7,-77).rotated(Vector3.UP,i*PI*.5)
 		horizons.add_child(panel)
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(194,170)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/terrace.gdshader")
 	mat.set_shader_parameter("paving",PAVING)
 	mat.set_shader_parameter("ground",GROUND)
 	mat.set_shader_parameter("soil_normal",NORMAL)
-	plane.material = mat
 	land.position.z = -37.
-	land.mesh = plane
+	land.mesh = Creek.terrain(land,Vector2i(194,170))
+	land.material_override = mat
 	add_child(land)
-	_collider(Vector3(0,-.5,-37),Vector3(194,1,170))
 
 func _details() -> void:
 	var st := SurfaceTool.new()
@@ -471,6 +484,8 @@ func _details() -> void:
 	for i in range(38600):
 		var x := rng.randf_range(-84,84)
 		var z := rng.randf_range(-108,49)
+		if Creek.GROVE.has_point(Vector2(x,z)) and Creek.distance_to_water(Vector2(x,z))<1.35:
+			continue
 		if z< -30. and z> -50. or (z< -87. and absf(x)<11.):
 			continue
 		var edge := minf(absf(x),absf(absf(x)-51.)) + sin(z*1.4)*.6

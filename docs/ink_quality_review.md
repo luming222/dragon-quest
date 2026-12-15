@@ -4,6 +4,9 @@
 
 ## 本轮实装
 
+- 听竹涧：营地南侧加入竹溪、水磨、栈桥和东侧浅滩。北岸地形与碰撞共用米级高度采样。实机跑通山河图选点、过桥、开闭闸、暂停与恢复、涉水及上岸，旧存档默认关闸，重新开闸不重复发奖。水流和飞溅为视觉效果，没有流体模拟或动态水位；水磨屋仍为外景。下一处场景为浮灯镇茶铺内景。
+- 复测：`tests/creek_smoke.gd` 检查路线与机关，`tests/journey_smoke.gd` 检查存档。资源重建：`blender -b --factory-startup --python tools/earth_art.py -- --mill` 和 `python tools/mill_audio.py`。
+
 - 南境以同一份高度样本生成网格和碰撞，环路、地形、岸线与山河图共享坐标。参照 [HeightMapShape3D](https://docs.godotengine.org/en/stable/classes/class_heightmapshape3d.html)，塔内独立墙体、码头和建筑用单独碰撞体。湖岸不可游泳，路线通过渡船跨水。
 - 参考 [MultiMesh 分区](https://docs.godotengine.org/en/stable/tutorials/performance/using_multimesh.html)与[可见距离](https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html)，以 24 个单位为一格批绘草叶，轻量模式减半实例并缩短绘制距离。树、灯和小石块按距离裁剪。地形及建筑仍随关卡一次创建，未做磁盘流送；更大尺度地形可另行对比 [Terrain3D](https://terrain3d.readthedocs.io/en/stable/)，当前没有引入插件依赖。
 - 第三人称越肩跟随，鼠标或触控环视，锁敌时错开双方位置。人物与相机在同一渲染帧取样，减少物理帧和显示帧不同步时的抖动。仍需在实际高刷新率屏幕上检查快速转向、锁敌和近墙遮挡。

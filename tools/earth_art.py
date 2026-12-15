@@ -1220,7 +1220,118 @@ def mirror_lake():
     save('bell_chamber')
 
 
-if '--lake' in sys.argv:
+def bamboo_mill():
+    cedar, shade, rim = '945331', '462a23', 'cd8c4a'
+    # Two bound rims with scoops between them. The shaft is local Y (Godot Z).
+    for side in [-1, 1]:
+        y = side*.47
+        for r, thick, color in [(1.94,.101,shade),(2.07,.074,cedar),(2.12,.032,rim),(.49,.066,cedar)]:
+            ring((0,y,0),r,thick,color,n=64)
+        for i in range(16):
+            a = tau*i/16
+            def point(r, angle):
+                return (cos(angle)*r,y,sin(angle)*r)
+            line(point(.18,a),point(2.06,a),.068,cedar,.049,8)
+            line(point(.54,a+.31),point(1.92,a),.031,rim,n=7)
+            oval(point(1.96,a),(.106,.128,.106),gold,n=8)
+    for i in range(32):
+        a = i*tau/32
+        block((2.19*cos(a),0,2.19*sin(a)),(.46,1.21,.068),rng.choice([cedar,'754028','894129']),(0,-a-.23,0))
+        block((2.36*cos(a),0,2.36*sin(a)),(.054,1.23,.122),rim,(0,-a,0))
+    for depth,r,c in [(1.48,.177,shade),(.69,.32,cedar),(.74,.254,rim),(.79,.21,shade)]:
+        line((0,-depth,0),(0,depth,0),r,c,n=18)
+    emit('Rotor')
+    save('waterwheel')
+    for s in [-1,1]:
+        for p in [-1,1]:
+            line((1.45*p,s*1.16,-2.86),(0,s*1.16,.28),.135,shade,.117,8)
+            block((1.43*p,s*1.16,-2.33),(.7, .75,1.17),stone)
+        block((0,s*1.16,-.27),(1.98,.31,.22),cedar)
+        block((0,s*1.16,.25),(1.41,.35,.14),cedar)
+        for j in [-1,1]:
+            line((j*.25,s*1.16,-.38),(j*.25,s*1.16,.34),.056,rim)
+    emit('Axle')
+    save('mill_frame')
+    for i in range(50):
+        y = (i-24.5)*.36
+        block((0,y,-.095),(3.7,.348,.19),rng.choice([cedar,'77462f','985e3c','995637']),cut=.021)
+    for s in [-1,1]:
+        x = 1.73*s
+        block((x,0,-.26),(.21,18.,.27),shade)
+        for i in range(9):
+            y = -8.+2*i
+            line((x,y,-1.6),(x,y,1.1),.108,'6e472a')
+            for z in [.16,.83,.9,1.08]:
+                line((x,y,z),(x,y,z+.057),.12,rim)
+            if i==8:
+                continue
+            for z in [.29,.91]:
+                line((x,y,z),(x,y+2,z),.066,'a57739',n=8)
+            for j in [-1,1]:
+                line((x,y+1+j*.89,.29),(x,y+1-j*.89,.87),.028,cedar,n=7)
+    emit('Walk')
+    save('bamboo_walk')
+    line((0,0,1.1),(0,0,2.41),.062,shade)
+    line((0,0,2.26),(.53,0,2.47),.046,cedar)
+    lantern(.42,0,1.97,.55)
+    emit('BridgeLantern')
+    save('bridge_lantern')
+    for k in [-1,1]:
+        x = k*.87
+        block((x,0,1.31),(.21,.29,2.78),shade)
+        block((x,0,.21),(.43,.57,.48),stone)
+        block((x,0,2.46),(.29,.43,.15),rim)
+    block((0,0,2.64),(2.47,.43,.27),cedar)
+    line((-1.22,0,1.49),(1.14,0,1.49),.106,rim)
+    lantern(1.1,0,2.12,.48)
+    emit('Winch')
+    ring((0,-.33,1.49),.58,.064,shade)
+    for k in range(8):
+        a = k*tau/8
+        line((0,-.33,1.49),(.72*cos(a),-.33,1.49+.72*sin(a)),.039,rim,n=8)
+    line((0,-.46,1.49),(0,.04,1.49),.168,gold)
+    emit('Crank',(0,-.33,1.49))
+    save('sluice')
+    for s in [-1,1]:
+        block((0,s*1.73,1.23),(.49,.39,3.95),shade)
+        block((0,s*1.73,.19),(.82,.84,1.53),stone)
+        block((0,s*1.73,3.17),(.62,.54,.17),rim)
+        line((0,s*1.73,1.96),(0,s*.93,2.9),.088,cedar)
+    block((0,0,2.96),(.56,4.44,.28),cedar)
+    emit('Spillway')
+    for i in range(6):
+        block((.22,0,i*.244-.26),(.15,3.38,.235),cedar if i%2 else '78412a')
+    for s in [-1,1]:
+        block((.34,s*1.12,.34),(.086,.13,1.58),shade)
+        for i in range(3):
+            oval((.39,s*1.12,i*.48-.14),(.047,.051,.051),rim,n=7)
+    emit('Gate')
+    save('spillway')
+    for i in range(61):
+        a, radius = rand(0,tau), rand(0,.47)
+        root = Vector((radius*cos(a),radius*sin(a),-.07))
+        axis = Vector((cos(a),sin(a),0))
+        side = Vector((-sin(a),cos(a),0))*rand(.012,.032)
+        h = rand(.46,1.21)-radius*.6
+        start = len(verts)
+        for j in range(5):
+            t = j*.25
+            center = root+axis*(t*t*(radius+.15))+Vector((0,0,h*t*(1.-t*radius)))
+            verts.extend([center+side*(1.-t*t),center-side*(1.-t*t)])
+            if j:
+                k = start+(j-1)*2
+                surface([k,k+1,k+3,k+2],['204036','41633a','728539','9caa52'][j-1])
+        if i%13==0:
+            tip = root+axis*.18+Vector((0,0,h+.27))
+            line(root,tip,.009,'7a7437',n=5)
+            oval(tip,(.034,.034,.136),'aa6932',n=6)
+    emit('Rush')
+    save('rush')
+
+
+if '--mill' in sys.argv:
+    bamboo_mill()
+elif '--lake' in sys.argv:
     mirror_lake()
 elif '--walker' in sys.argv:
     swordsman()

@@ -151,7 +151,7 @@ func render_motion(delta: float) -> Vector3:
 	var roll := maxf(0.,_dodge_time_left/dodge_duration)
 	pose.animate(delta,motion_speed,1.-action_left/action_duration,minf(1.,parry_left*8.),roll)
 	if pose.gait.landed and is_on_floor() and roll==0.:
-		game.sound.play("step")
+		game.sound.play(game.road.creek.footfall(at))
 	suit.set_shader_parameter("motion",pose.flow)
 	if is_instance_valid(protection):
 		protection.position = at-Vector3.UP*.7

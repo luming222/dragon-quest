@@ -47,6 +47,8 @@
 
 **镜湖南境**：从落枫坪转身向南，经镜湖路碑，沿南山古道上坡。环湖路连接听风岭、白芦渡、栖云寺，三处亭下均可按 E 点灯，不限顺序。点齐后在白芦渡栈桥尽头乘船，登岛进入澄心塔底层钟堂。根据地名谜面敲钟，完成后到原处乘船返回。三灯及解谜完成状态随角色存档，奖励只发一次；登岛不影响北岸主线。M 打开山河图后可切换两幅分区地图，拖动查看地形，点按标记。
 
+**听竹涧水磨**：按 M，在照影江地图左下方点选轮形标记。走竹桥或从桥东浅滩涉水，南岸桥头往西的绞盘可按 E 开关水闸。首次开闸获得清灵露与 5 灵砂，闸门状态与奖励记录随角色存档。
+
 接近巡逻守卫就会交战，不需要读碑。远离据点可脱战，守卫回到原位且保留剩余生命。任意肃清 3 个不同据点即可进入北面的负岳殿决战，也可以继续探索。残碑、石堆和军旗提供可选祈愿，不限制顺序。
 
 行囊包含兵魂、灵核、护符和药品。三种基础兵器均可直接切换，已有对应兵魂时自动装备：青锋对应长剑，破阵对应长枪，守夜对应重锤。卸下兵魂保留当前基础兵器。装备、快捷切换和读档使用同一套外观、招式和属性。旧存档根据已穿戴的兵魂恢复。
@@ -58,6 +60,10 @@
 四次选择影响当局属性、共鸣、伙伴对白和决战。神将有三个阶段，山甲生效时正面输出会降低。红圈或紫圈的内圈涨到外缘时攻击落地，在命中前 0.38 秒内招架可获得护盾，并打开 1.12 秒的共鸣窗口。此时施放任意技能可无视冷却和灵力消耗，触发一次反震。
 
 ## 实机录像与截图
+
+![听竹涧水磨](screenshots/creek_mill.png)
+
+[从桥东浅滩涉水](screenshots/creek_ford.png)
 
 ![听风岭远眺镜湖](screenshots/lake_ridge.png)
 
@@ -137,6 +143,7 @@
 godot --headless --fixed-fps 60 --script tests/pass_smoke.gd
 godot --fixed-fps 60 --resolution 960x540 --script tests/pass_input.gd --audio-driver Dummy -- --touch
 godot --headless --script tests/journey_smoke.gd
+godot --fixed-fps 30 --resolution 1280x720 --script tests/creek_smoke.gd -- --capture
 godot --fixed-fps 30 --script tests/region_smoke.gd --audio-driver Dummy -- --capture
 godot --headless --fixed-fps 60 --script tests/pose_smoke.gd
 godot --fixed-fps 60 --resolution 1280x720 --script tests/walker_review.gd
