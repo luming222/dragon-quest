@@ -1077,7 +1077,152 @@ def hamlet():
     save('bamboo')
 
 
-if '--walker' in sys.argv:
+def mirror_lake():
+    # A river skiff with a curved gunwale, slatted deck and woven awning.
+    def hull(t, side, rim=1.):
+        return (t*3.26, side*(.99-.89*t**4)*rim, .36+.49*t**4)
+    for i in range(32):
+        a,b = i/16-1, (i+1)/16-1
+        t = (a+b)/2
+        x,y,z = hull(t,1)
+        block((x,0,z-.13),(.197,1.91*y,.064),rng.choice(['825138','70442f','885a3a']),(0,-.55*t**3,0))
+        for s in (-1,1):
+            def plank(u,k):
+                px,py,pz = hull(u,s)
+                return (px*(1-.059*k),py*(1-.66*k),pz-.77*k)
+            for j in range(4):
+                v = len(verts)
+                verts.extend([plank(a,j/4),plank(b,j/4),plank(b,(j+1)/4),plank(a,(j+1)/4)])
+                surface([v,v+1,v+2,v+3],['733124','563322','4b261c','361d18'][j])
+            line(hull(a,s),hull(b,s),.052,'b98747')
+    for i in range(26):
+        a = pi*i/25
+        p = (-1.92, .88*cos(a), .44+1.33*sin(a))
+        line(p,(.28,p[1],p[2]),.079,rng.choice(['ad844c','b99057','977046']),n=7)
+        if i:
+            for x in [-1.94,-1.34,-.49,.3]:
+                line((x,old[1]*1.06,old[2]*1.04),(x,p[1]*1.06,p[2]*1.04),.046,wood)
+        old = p
+    for i in range(6):
+        ring((1.62,0,.32+i*.021),.32,.023,'cd9855',True,20)
+    line((2.45,0,.31),(2.45,0,1.95),.04,wood)
+    line((2.45,0,1.95),(2.45,.58,1.95),.04,wood)
+    lantern(2.45,.46,1.54,.52)
+    line((1.7,.51,.52),(-1.,1.92,-.2),.032,'a86940')
+    emit('Skiff')
+    save('skiff')
+    for side in (-1,1):
+        for depth in (-1,1):
+            x,y = side*1.32,depth*.96
+            block((x,y,.12),(.57,.57,.51),stone)
+            line((x,y,.36),(x,y,3.43),.14,red,.117,16)
+            for h in [.45,.55,2.98,3.2]:
+                line((x,y,h),(x,y,h+.062),.158,gold,n=16)
+            line((x,y,2.51),(x-side*.65,y,3.24),.081,wood)
+            lantern(x+side*.29,y*1.17,2.64,.55)
+        block((0,side*.96,3.27),(3.64,.29,.22),wood)
+        block((side*1.32,0,3.41),(.31,2.98,.23),red)
+    eaves(0,0,3.49,2.22,1.75,.96)
+    block((0,0,3.26),(.21,2.32,.32),wood)
+    line((0,0,2.5),(0,0,3.25),.042,gold)
+    turn((0,0,1.51),[(0,.49,.49),(.17,.42,.42),(.66,.37,.37),(.78,.18,.18)],'a27b40',24)
+    for h,r in [(1.52,.49),(1.64,.44),(2.06,.39),(2.17,.38)]:
+        ring((0,0,h),r,.033,gold,True)
+    ring((0,0,2.41),.166,.044,'c49346')
+    line((0,0,1.54),(0,0,.83),.03,red)
+    oval((0,0,.91),(.064,.064,.19),red)
+    emit('Belfry')
+    save('belfry')
+    for x in (-1.48,1.48):
+        for y in (-.78,.78):
+            line((x,y,0),(x,y,2.26+.22*y),.054,wood)
+            block((x*.86,y*.64,.42),(.12,.12,.84),wood)
+        lantern(x,-.77,1.79,.45)
+    for y in (-.78,.78):
+        line((-1.6,y,2.26+.22*y),(1.6,y,2.26+.22*y),.047,wood)
+    for i in range(17):
+        x = (i-8)*.2
+        fabric = '97342b' if i%4 else 'e4b878'
+        for j in range(8):
+            y = -1.+j*.25
+            block((x,y,2.28+.22*y-.125*cos(y*2)),(.205,.29,.027),fabric,
+                  (.22+.25*sin(y*2),0,0))
+        block((x,-1.1,2.-.03*cos(i*2)),(.196,.032,.23+.04*cos(i*2)),fabric)
+        block((x,0,.85),(.19,1.29,.08),rng.choice(['835433','79512c','653921']))
+    for i in range(3):
+        x = i*.86-.86
+        turn((x,0,.88),[(0,.33,.32),(.2,.41,.41)],'bc8545')
+        for j in range(5):
+            ring((x,0,.89+j*.048),.34+.018*j,.011,'63361c',True,24)
+        for j in range(39):
+            a = j*2.4
+            r = .055*j**.5
+            oval((x+r*cos(a),r*sin(a),1.27-r*.56),(.07,.07,.063),
+                 ['ee8827','aca43d','bc3834'][i],n=7)
+    emit('Market')
+    save('market')
+    for i in (-1,1):
+        line((i*2,0,0),(i*2,0,2.7),.045,'845030')
+    line((-2.1,0,2.55),(2.1,0,2.55),.039,'755935')
+    for j,col in enumerate(['984032','20706a','d7b78a','364967']):
+        for i in range(15):
+            x = j-1.85+i*.05
+            block((x,.04*sin(i*1.4),1.78+.07*cos(i*.6+j)),
+                  (.065,.08,1.54-.14*cos(i*.6+j)),col)
+    emit('Dyeworks')
+    save('dyeworks')
+    # Open ground floor beneath the island pagoda. Local -Y faces the pier.
+    block((0,0,-.11),(10.,8.,.22),dark)
+    for i in range(24):
+        block((0,i*.33-3.8,.008),(9.93,.32,.022),rng.choice(['68352b','713a2b','64312b']))
+    for s in [-1,1]:
+        for x in [-4.62,-2.46,2.46,4.62]:
+            y = s*3.4
+            line((x,y,0),(x,y,4.62),.19,red,n=16)
+            for z in [.13,.44,3.62,4.05]:
+                line((x,y,z),(x,y,z+.11),.25,gold if z>.3 else stone,n=16)
+            line((x,y,3.3),(x,y-s*.72,4.21),.098,wood)
+            if y<0:
+                lantern(x*.85,y,3.18,.77)
+        block((0,s*3.4,4.22),(10.8,.4,.44),red)
+        block((0,s*3.18,4.15),(10.75,.042,.065),gold)
+        block((s*4.81,0,2.25),(.22,7.65,4.5),wood)
+        for y in [-2.12,0,2.12]:
+            block((s*4.67,y,2.27),(.08,1.62,2.6),light)
+            for i in range(7):
+                block((s*4.56,y+.245*(i-3),2.27),(.085,.048,2.7),red)
+            for i in range(7):
+                block((s*4.57,y,2.27+.4*(i-3)),(.082,1.63,.057),wood)
+    block((0,3.82,2.24),(9.72,.23,4.49),dark)
+    block((0,0,4.58),(10.3,8.39,.24),wood)
+    for i in range(13):
+        block((i*.78-4.68,0,4.37),(.17,8.2,.24),red)
+    for i in range(3):
+        x = 3.*(i-1)
+        block((x,3.6,2.2),(2.61,.12,3.72),'652728')
+        radius = [.74,.59,.68][i]
+        line((x,1.88,3.34),(x,1.88,4.53),.052,gold)
+        turn((x,1.88,1.42),[(0,radius,radius),(.29,.58,.58),(1.29,.51,.51),
+             (1.54,.41,.41),(1.66,.22,.22)],'a67135',36)
+        for z,r in [(1.45,radius),(1.64,.65),(2.5,.54),(2.72,.53)]:
+            ring((x,1.88,z),r,.043,gold,True)
+        ring((x,1.88,3.24),.217,.061,gold)
+        for j in range(i+1):
+            oval((x+.196*(j-i*.5),1.33,2.17),(.075,)*3,light)
+        line((x,1.88,1.65),(x,1.88,.65),.055,red)
+        oval((x,1.88,.75),(.123,.123,.22),red)
+        ring((x,.54,.042),.93,.016,gold,True)
+    for i in range(48):
+        x = i*.225-5.26
+        for k in [-1,1]:
+            line((x,k*4.53,4.38+.32*(x/5.3)**6),(x*.86,k*2.83,5.09),.15,roof)
+    emit('BellChamber')
+    save('bell_chamber')
+
+
+if '--lake' in sys.argv:
+    mirror_lake()
+elif '--walker' in sys.argv:
     swordsman()
     guide()
 else:

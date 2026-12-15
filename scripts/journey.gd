@@ -40,6 +40,8 @@ var path := ""
 var save_failed := false
 var recovered := false
 var cleared := 0
+var beacons := {}
+var tower_solved := false
 
 func _init(actor, store_path: String) -> void:
 	hero = actor
@@ -76,6 +78,11 @@ func _load_file(file: String) -> bool:
 	xp = clampi(int(data.xp),0,required()-1)
 	shards = maxi(0,int(data.shards))
 	cleared = maxi(0,int(data.cleared))
+	tower_solved = data.get("tower_solved",false)==true
+	if data.get("beacons") is Array:
+		for id in data.beacons:
+			if id is String:
+				beacons[id] = true
 	for i in 3:
 		traits[i] = clampi(int(data.traits[i]),0,points())
 	bag.clear()
@@ -102,7 +109,8 @@ func save() -> void:
 	if not file:
 		return
 	file.store_string(JSON.stringify({"version":1,"level":level,"xp":xp,"shards":shards,
-		"traits":traits,"bag":bag,"equipped":equipped,"active_weapon":active_weapon,"cleared":cleared}))
+		"traits":traits,"bag":bag,"equipped":equipped,"active_weapon":active_weapon,"cleared":cleared,
+		"beacons":beacons.keys(),"tower_solved":tower_solved}))
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -119,6 +127,25 @@ func sorted_items() -> Array:
 	var ids := bag.keys()
 	ids.sort_custom(func(a,b): return ICONS[a]<ICONS[b])
 	return ids
+
+func kindle(id: String, final_light: bool) -> String:
+	if beacons.has(id):
+		return ""
+	beacons[id] = true
+	shards += 4
+	var reward := "灵砂 +4"
+	if final_light:
+		reward += "   "+collect("core_prism")
+	save()
+	return reward
+
+func solve_tower() -> String:
+	if tower_solved:
+		return ""
+	tower_solved = true
+	var reward := collect("citadel_core")
+	save()
+	return reward
 
 func required() -> int:
 	return 55+25*level

@@ -68,6 +68,16 @@ func _run() -> void:
 	var legacy := Journey.new(hero,path)
 	check(legacy.active_weapon==1 and hero.current_weapon_index==1 and hero.suit.get_shader_parameter("resonance")==2.,"legacy weapon restored")
 	check(not legacy.switch_weapon(3) and not legacy.switch_weapon(-1),"ignore invalid weapon")
+	var bank: int = legacy.shards
+	legacy.kindle("ridge",false)
+	legacy.kindle("temple",false)
+	legacy.kindle("ferry",true)
+	var rekindled := Journey.new(hero,path)
+	check(rekindled.beacons.size()==3 and rekindled.bag.has("core_prism"),"lamp save")
+	check(rekindled.kindle("ferry",true)=="" and rekindled.shards==bank+12,"no double reward")
+	rekindled.solve_tower()
+	var solved := Journey.new(hero,path)
+	check(solved.tower_solved and solved.solve_tower()=="" and solved.bag.has("citadel_core"),"persist tower")
 	for ext in ["",".bak",".tmp"]:
 		if FileAccess.file_exists(path+ext):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path+ext))

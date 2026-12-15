@@ -56,6 +56,11 @@ var sound := preload("res://scripts/earth_sound.gd").new()
 var companion: RefCounted
 var look := Vector3(0,1.89,.5)
 var transition := 0.
+var crossing := false
+var on_island := false
+var voyage := 0.
+var notes := 0
+var note_delay := 0.
 @onready var player = $Player
 @onready var cam: Camera3D = $Camera3D
 @onready var ming: Node3D = $Ming
@@ -77,6 +82,11 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	# Script-driven test runs should never read or write a player's profile.
 	journey = Journey.new(player,Journey.PATH if get_tree().get_script()==null else "")
+	for i in Terrace.Lake.IDS.size():
+		if lit(i):
+			road.lake.illuminate(i,true)
+	notes = 3 if journey.tower_solved else 0
+	road.lake.chord(notes)
 	loot_since = journey.level
 	Pose.dress(ming,true)
 	companion = Pose.new(ming)
@@ -101,11 +111,16 @@ func _process(delta: float) -> void:
 	opening = maxf(0.,opening-delta)
 	road.fill.visible = opening>0.
 	potion_cd = maxf(0.,potion_cd-delta)
+	note_delay = maxf(0.,note_delay-delta)
 	loot_left = maxf(0.,loot_left-delta)
 	companion.animate(delta,0.)
 	var diff: Vector3 = player.position-ming.position
 	ming.rotation.y = lerp_angle(ming.rotation.y,atan2(diff.x,diff.z),minf(1.,delta*4.))
+	if crossing:
+		_sail(delta)
 	var visual: Vector3 = player.render_motion(delta)
+	var bank := Vector2(visual.x,visual.z)
+	sound.ambience(visual,maxf(0.,Terrace.Lake.radius(bank)-Terrace.Lake.shoreline(bank)),delta)
 	_camera(delta,visual)
 	road.follow(visual,cam.position,delta)
 	transition = maxf(transition-delta,0.)
@@ -118,6 +133,8 @@ func _process(delta: float) -> void:
 			_finish(true)
 		return
 	elapsed += delta
+	if crossing:
+		return
 	if state==State.EXPLORE:
 		if waypoint!=Vector3.INF and player.position.distance_to(waypoint)<3.:
 			waypoint = Vector3.INF
@@ -176,6 +193,23 @@ func _camera(delta: float, visual: Vector3) -> void:
 		var keys := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		chase.turn(keys*delta*2.1)
 	look = chase.follow(cam,visual,battle,locked_target,delta)
+	if on_island and not crossing and visual.x< -2. and absf(visual.z-151.)<4.8:
+		# Keep the orbit inside the bell chamber unless looking in through the door.
+		var desired := cam.position
+		desired.x = maxf(-10.41,desired.x)
+		desired.z = clampf(desired.z,146.55,155.45)
+		desired.y = clampf(desired.y,2.72,6.26)
+		if desired!=cam.position:
+			var focus := cam.position-cam.basis.z*chase.distance
+			cam.position = desired
+			if desired.distance_to(focus)>.1:
+				cam.look_at(focus)
+	if cam.position.z>Terrace.Lake.START:
+		var limit: float = road.lake.ground(cam.position.x,cam.position.z).y+.55
+		if cam.position.y<limit:
+			var pivot := cam.position-cam.basis.z*chase.distance
+			cam.position.y = limit
+			cam.look_at(pivot)
 	if stage==3 and fighting():
 		# The hall is one mesh, so it cannot fade like a roadside prop.
 		var inside := cam.position
@@ -206,6 +240,23 @@ func keep_inside(actor: CharacterBody3D) -> void:
 		bounds = Rect2(-7.8,-108,15.6,16)
 	actor.position.x = clampf(actor.position.x,bounds.position.x,bounds.end.x)
 	actor.position.z = clampf(actor.position.z,bounds.position.y,bounds.end.y)
+	if actor==player and actor.position.z>Terrace.Lake.START:
+		var p := Vector2(actor.position.x,actor.position.z)
+		if on_island:
+			var offset := (p-Terrace.Lake.ISLAND).limit_length(8.7)
+			actor.position.x = Terrace.Lake.ISLAND.x+offset.x
+			actor.position.z = Terrace.Lake.ISLAND.y+offset.y
+		elif not Terrace.Lake.passable(p):
+			if p.x>28. and p.x<42. and absf(p.y-140.)<3.5:
+				actor.position.x = maxf(p.x,29.05)
+				actor.position.z = clampf(p.y,138.,142.)
+				return
+			var edge := (p-Terrace.Lake.CENTER)*((Terrace.Lake.shoreline(p)+.01)/maxf(.001,Terrace.Lake.radius(p)))
+			if edge.is_zero_approx():
+				edge = Vector2(37.51,0.)
+			var shore := Terrace.Lake.CENTER+edge
+			actor.position.x = shore.x
+			actor.position.z = shore.y
 	if actor==player and not fighting():
 		var away := actor.position-ming.position
 		away.y = 0.
@@ -233,23 +284,120 @@ func nearby_mark() -> int:
 			return i
 	return -1
 
+func lit(i: int) -> bool:
+	return journey.beacons.has(Terrace.Lake.IDS[i])
+
+func light_count() -> int:
+	var n := 0
+	for i in Terrace.Lake.IDS.size():
+		if lit(i):
+			n += 1
+	return n
+
+func next_light() -> int:
+	if player.position.z<Terrace.Lake.START:
+		return -1
+	var best := INF
+	var next := -1
+	for i in road.lake.sites.size():
+		if lit(i):
+			continue
+		var d: float = player.position.distance_squared_to(road.lake.sites[i])
+		if d<best:
+			best = d
+			next = i
+	return next
+
+func nearby_light() -> int:
+	var i := next_light()
+	return i if i>=0 and player.position.distance_to(road.lake.sites[i])<3. else -1
+
+func dock() -> Vector3:
+	return Terrace.Lake.LANDING if on_island else Terrace.Lake.PIER
+
+func at_dock() -> bool:
+	return not crossing and player.position.distance_to(dock())<2.95
+
+func nearby_bell() -> int:
+	if on_island:
+		for i in Terrace.Lake.BELLS.size():
+			var p: Vector3 = Terrace.Lake.BELLS[i]
+			if absf(p.z-player.position.z)<1.42 and player.position.distance_to(p)<2.97:
+				return i
+	return -1
+
+func _ring(i: int) -> void:
+	if note_delay>0.:
+		return
+	note_delay = .35
+	sound.play("bell",[.8,1.18,1.][i])
+	fx.pulse(Terrace.Lake.BELLS[i],1.41,FX.AQUA)
+	if journey.tower_solved:
+		return
+	if i==Terrace.Lake.TUNE[notes]:
+		notes += 1
+		hud.message_left = 0.
+		if notes==3:
+			loot(journey.solve_tower())
+			hud.notice("三音入定   ·   澄心塔",2.6)
+	else:
+		notes = 1 if i==Terrace.Lake.TUNE[0] else 0
+		hud.notice("余音散了，先听渡口。",1.7)
+	road.lake.chord(notes)
+
+func _sail(dt: float) -> void:
+	voyage = minf(voyage+dt/8.,1.)
+	var deck: Vector3 = road.lake.sail(smoothstep(.13,.87,voyage),on_island)
+	var start := dock()
+	var finish := Terrace.Lake.PIER if on_island else Terrace.Lake.LANDING
+	var seat := start.lerp(deck,smoothstep(0.,.13,voyage)).lerp(finish,smoothstep(.87,1.,voyage))
+	var board := clampf(voyage/.13,0.,1.)
+	var disembark := clampf((voyage-.87)/.13,0.,1.)
+	seat.y += .67*(sin(board*PI)+sin(disembark*PI))
+	player.position = seat+Vector3.UP*.91
+	player.pose.animate(dt,2.6*(sin(board*PI)+sin(disembark*PI)))
+	if voyage>=1.:
+		on_island = not on_island
+		crossing = false
+		player.previous_position = player.position
+		player.set_input_locked(false)
+		player.resume_delay = .22
+		hud.notice("澄心塔" if on_island else "白芦渡",1.7)
+
 func target() -> Vector3:
+	var bell := nearby_bell()
+	if bell>=0:
+		return Terrace.Lake.BELLS[bell]
+	if on_island and not journey.tower_solved and not at_dock():
+		return Terrace.Lake.BELLS[1]
+	if at_dock():
+		return dock()
+	if on_island:
+		return dock()
 	var chest := nearby_chest()
 	if chest>=0:
 		return Terrace.CHESTS[chest]
 	var mark := nearby_mark()
 	if mark>=0:
 		return Terrace.MARKS[mark]
+	var light := next_light()
+	if light>=0 and nearby_light()>=0:
+		return road.lake.sites[light]
 	if waypoint!=Vector3.INF:
 		return waypoint
+	if light>=0:
+		return road.lake.sites[light]
+	if player.position.z>=Terrace.Lake.START and not journey.tower_solved:
+		return dock()
 	var id := next_camp()
 	return Terrace.VAULT if id<0 else Terrace.CAMPS[id]
 
 func toggle_map() -> void:
-	if freeze or portrait or bag_open or not (state==State.EXPLORE or (fighting() and batch>0)):
+	if crossing or freeze or portrait or bag_open or not (state==State.EXPLORE or (fighting() and batch>0)):
 		return
 	skip_opening()
 	map_open = not map_open
+	hud.south = player.position.z>=Terrace.Lake.START
 	get_tree().paused = map_open
 	hud.release_controls()
 	sound.play("select")
@@ -265,6 +413,9 @@ func inspect_land(p: Vector3) -> void:
 		get_tree().paused = true
 	survey_point = Vector3(clampf(p.x,Terrace.BOUNDS.position.x,Terrace.BOUNDS.end.x),
 		0.,clampf(p.z,Terrace.BOUNDS.position.y,Terrace.BOUNDS.end.y))
+	survey_point.y = road.lake.ground(survey_point.x,survey_point.z).y
+	if not Terrace.Lake.passable(Vector2(survey_point.x,survey_point.z)):
+		survey_point.y = .52
 	cam.position = survey_point+Vector3(0,survey_height,survey_height*.46)
 	cam.look_at(survey_point)
 	road.follow(survey_point,cam.position,1.)
@@ -327,6 +478,13 @@ func nearby_chest() -> int:
 	return -1
 
 func interact_label() -> String:
+	var bell := nearby_bell()
+	if bell>=0:
+		return "鸣钟 · "+Terrace.Lake.NOTES[bell]
+	if at_dock():
+		return "乘船返渡" if on_island else ("乘船登岛" if light_count()==3 else "查看渡牌")
+	if nearby_light()>=0:
+		return "点亮风灯"
 	if nearby_chest()>=0:
 		return "开箱"
 	var i := nearby_mark()
@@ -338,7 +496,41 @@ func distance() -> float:
 	return v.length()
 
 func interact() -> void:
-	if state!=State.EXPLORE or distance()>2.95 or transition>0.:
+	if state!=State.EXPLORE or transition>0. or crossing:
+		return
+	var bell := nearby_bell()
+	if bell>=0:
+		_ring(bell)
+		return
+	if at_dock():
+		if light_count()<3:
+			hud.notice("三处风灯齐明，渡船方行。",2.)
+			return
+		player._cancel()
+		player.velocity = Vector3.ZERO
+		player.motion_speed = 0.
+		player._dodge_time_left = 0.
+		player.set_input_locked(true)
+		crossing = true
+		voyage = 0.
+		var forward := Vector3.RIGHT if on_island else Vector3.LEFT
+		player.get_node("Model").rotation.y = atan2(forward.x,forward.z)
+		chase.recenter(forward)
+		chase.pitch = .28
+		chase.yaw -= .69
+		hud.release_controls()
+		sound.play("bell")
+		return
+	var light := nearby_light()
+	if light>=0:
+		var final_light := light_count()+1==Terrace.Lake.IDS.size()
+		loot(journey.kindle(Terrace.Lake.IDS[light],final_light))
+		road.lake.illuminate(light)
+		fx.pulse(road.lake.sites[light],3.,FX.OCHRE)
+		sound.play("bell")
+		hud.notice("镜湖三灯重明" if final_light else Terrace.Lake.NAMES[light]+"   ·   风灯已燃",2.2)
+		return
+	if distance()>2.95:
 		return
 	var chest := nearby_chest()
 	if chest>=0:

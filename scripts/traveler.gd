@@ -59,6 +59,8 @@ func _ready() -> void:
 	dodge_speed = 15.
 	clash_window_duration = 1.12
 	_floor_offset = .9
+	floor_snap_length = .29
+	floor_constant_speed = true
 	_gravity = 21.
 	apply_story_blessing("earth",{"parry_guard":9.,"counter_damage":12.})
 

@@ -14,7 +14,9 @@ const MARKS := [TABLET,CAIRN,Vector3(36,0,-54)]
 const CHESTS := [Vector3(-10,0,1),Vector3(-71,0,-73),Vector3(68,0,-20),
 	Vector3(-63,0,36),Vector3(66,0,-95),Vector3(8,0,40)]
 const VAULT := Vector3(0,0,-100)
-const BOUNDS := Rect2(-82,-108,164,156)
+const Lake = preload("res://world/mirror_lake.gd")
+const BOUNDS := Rect2(-82,-108,164,348)
+var lake := Lake.new()
 const BRIDGES := [-51.,0.,51.]
 const CAMPS := [Vector3(0,0,-13),Vector3(-51,0,-8),Vector3(51,0,-9),
 	Vector3(-51,0,-68),Vector3(51,0,-68),Vector3(-22,0,32),Vector3(35,0,32),Vector3(0,0,-67)]
@@ -78,6 +80,9 @@ func _ready() -> void:
 	_details()
 	_leaves()
 	_build_vault()
+	add_child(lake)
+	lake.build(self)
+	lake.quality(rich)
 	add_child(fill)
 	fill.light_color = Color("ffe1c1")
 	fill.omni_range = 4.
@@ -171,7 +176,14 @@ func _rock(at: Vector3, dimensions: Vector3) -> Node3D:
 	rock.position = at
 	rock.scale = dimensions
 	rock.rotation.y = rng.randf_range(0,TAU)
+	if dimensions.y<10.:
+		_set_range(rock,113.)
 	return rock
+
+func _set_range(prop: Node3D, distance: float) -> void:
+	for mesh in prop.find_children("*","GeometryInstance3D",true,false):
+		mesh.visibility_range_end = distance
+		mesh.visibility_range_end_margin = 7.
 
 func _tree(at: Vector3, factor: float, bamboo: bool) -> void:
 	var tree := _prop(BAMBOO if bamboo else MAPLE,at,factor,rng.randf_range(0,TAU),true)
@@ -184,6 +196,11 @@ func _wilderness() -> void:
 		for i in 34:
 			for point in [Vector3(92.*s,-3.,52.-i*5),Vector3(-87.+5.3*i,-3.,-30.+s*88.)]:
 				if point.z < -110 and absf(point.x)<14:
+					continue
+				if point.z > 54.:
+					# Preserve the seeded layout of the original groves.
+					rng.randf()
+					rng.randf()
 					continue
 				_rock(point,Vector3(12.,rng.randf_range(11.,49.),13.))
 	for i in 370:
@@ -219,7 +236,8 @@ func _wilderness() -> void:
 
 func follow(at: Vector3, eye: Vector3, dt: float) -> void:
 	var z := at.z
-	horizons.position = Vector3(at.x,0,z)
+	horizons.position = Vector3(at.x,at.y if z>48. else 0.,z)
+	horizons.scale = Vector3.ONE*(1.+1.87*smoothstep(7.,53.,z))
 	petals.position = at+Vector3(0,6,-3)
 	sanctum.visible = z< -47.
 	var boom := Vector2(eye.x-at.x,eye.z-at.z)
@@ -251,6 +269,13 @@ func follow(at: Vector3, eye: Vector3, dt: float) -> void:
 		env.fog_density = .009+cool*.003+dusk*.002
 		env.fog_light_color = Color("dddcd4").lerp(Color("b1cbd2"),cool).lerp(Color("b3acb1"),dusk)
 		env.ambient_light_color = Color("a1c6d7").lerp(Color("7a98c2"),dusk)
+		if z>48.:
+			var lake_mix := smoothstep(48.,92.,z)
+			var sunset := smoothstep(150.,208.,z)
+			sun.light_color = sun.light_color.lerp(Color("fff0d3").lerp(Color("ffc080"),sunset),lake_mix)
+			sun.light_energy = lerpf(2.71,2.46-.36*sunset,lake_mix)
+			env.fog_density = lerpf(.009,.0046,lake_mix)
+			env.fog_light_color = env.fog_light_color.lerp(Color("b1cfd2").lerp(Color("efc398"),sunset),lake_mix)
 
 func clear_marker(index: int) -> void:
 	if index==0:
@@ -268,6 +293,8 @@ func _prop(resource: PackedScene, pos: Vector3, factor := 1., yaw := 0., tree :=
 	inst.scale *= factor
 	inst.rotation.y = yaw
 	finish_model(inst,.08 if tree else .52,Color.WHITE,.012 if tree else 0.)
+	if tree or resource==LAMP:
+		_set_range(inst,119. if tree else 68.)
 	return inst
 
 func _lantern(p: Vector3,s: float) -> void:
@@ -342,6 +369,7 @@ func _light() -> void:
 
 func set_quality(high: bool) -> void:
 	rich = high
+	lake.quality(high)
 	env.ssil_enabled = high
 	env.ssil_radius = 2.6
 	env.ssil_intensity = .72
@@ -425,17 +453,17 @@ func _land() -> void:
 		panel.position = Vector3(0,-7,-77).rotated(Vector3.UP,i*PI*.5)
 		horizons.add_child(panel)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(194,184)
+	plane.size = Vector2(194,170)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/terrace.gdshader")
 	mat.set_shader_parameter("paving",PAVING)
 	mat.set_shader_parameter("ground",GROUND)
 	mat.set_shader_parameter("soil_normal",NORMAL)
 	plane.material = mat
-	land.position.z = -30.
+	land.position.z = -37.
 	land.mesh = plane
 	add_child(land)
-	_collider(Vector3(0,-.5,-30),Vector3(194,1,184))
+	_collider(Vector3(0,-.5,-37),Vector3(194,1,170))
 
 func _details() -> void:
 	var st := SurfaceTool.new()

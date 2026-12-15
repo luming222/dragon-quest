@@ -43,6 +43,8 @@ var drag_offset := Vector2.ZERO
 var drag_area := Rect2()
 var dragging := false
 var from_atlas := false
+var south := false
+var drag_south := false
 var health := 1.
 var hover := ""
 var wide := 1280.
@@ -167,6 +169,11 @@ func _draw() -> void:
 	var center := wide*.5
 	if game.map_open:
 		_atlas(true)
+		return
+	if game.crossing and not game.freeze:
+		_strip(Rect2(center-135,19,270,46))
+		_text(Vector2(center,50),"镜湖   ·   归舟" if game.on_island else "镜湖   ·   渡水",22,GOLD,true,true)
+		_button("pause",Rect2(wide-78,25,58,43),"Ⅱ")
 		return
 	if game.survey:
 		if dragging and from_atlas and map_pointer!=-1:
@@ -350,6 +357,18 @@ func _goal() -> void:
 		if game.nearby_chest()>=0:
 			value = "路旁宝箱"
 			detail = "遗落的行囊"
+		var light: int = game.next_light()
+		if light>=0:
+			value = "镜湖风灯  %d / 3"%game.light_count()
+			var destination: String = Region.Lake.NAMES[light] if game.waypoint==Vector3.INF or game.nearby_light()>=0 else "标记处"
+			detail = destination+"    %d 尺"%ceili(game.distance()*3.)
+		elif game.on_island and not game.journey.tower_solved:
+			value = "澄心钟  %d / 3"%game.notes
+			detail = "渡水，越岭，入古寺"
+		elif game.on_island or (hero.position.z>=Region.Lake.START and not game.journey.tower_solved):
+			value = "三灯重明"
+			var trip := "乘船返渡" if game.on_island else ("标记处" if game.waypoint!=Vector3.INF else "白芦渡乘船")
+			detail = trip+"    %d 尺"%ceili(game.distance()*3.)
 	_strip(Rect2(12,y-25,242,66),Color("111c23bb"),21.)
 	_gem(Vector2(43,y+6),10)
 	_text(Vector2(65,y+1),value,22,GOLD,false,true)
@@ -541,6 +560,16 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and not event.pressed and event.index==view_pointer:
 		view_pointer = -1
 		return
+	if game.crossing and not game.freeze:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+			game.pause_game()
+		elif event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+			game.chase.turn(event.screen_relative*.003)
+		elif event is InputEventScreenDrag:
+			game.chase.turn(event.relative*3.2/bottom)
+		elif (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed and _at(event.position)=="pause":
+			game.pause_game()
+		return
 	if _can_look() and map_pointer==-1:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode in [KEY_W,KEY_A,KEY_S,KEY_D] and not touch and not cursor_held:
@@ -677,6 +706,16 @@ func _input(event: InputEvent) -> void:
 
 func _district() -> String:
 	var p: Vector3 = game.survey_point if game.survey else hero.position
+	if p.z>=Region.Lake.START:
+		if Vector2(p.x,p.z).distance_to(Region.Lake.ISLAND)<=9.:
+			return "澄心塔"
+		if p.z<81.:
+			return "南山古道"
+		if p.z>184.:
+			return "栖云寺"
+		if absf(p.x)<35.:
+			return "镜湖"
+		return "听风岭" if p.x<0. else "白芦渡"
 	if p.z< -86. and absf(p.x)<18.:
 		return "负岳殿"
 	if p.z< -29. and p.z> -51.:
@@ -690,14 +729,21 @@ func _district() -> String:
 			name_at = Region.DISTRICTS[i]
 	return name_at
 
+func _bounds(is_south: bool) -> Rect2:
+	return Rect2(-82,48,164,192) if is_south else Rect2(-82,-108,164,156)
+
 func _map_pos(rect: Rect2, p: Vector3) -> Vector2:
-	return rect.position+rect.size*(Vector2(p.x,p.z)-Region.BOUNDS.position)/Region.BOUNDS.size
+	var region := _bounds(south)
+	return rect.position+rect.size*(Vector2(p.x,p.z)-region.position)/region.size
 
 func _land_pos(rect: Rect2, p: Vector2) -> Vector3:
-	var pos := Region.BOUNDS.position+(p-rect.position)/rect.size*Region.BOUNDS.size
-	return Vector3(pos.x,0,pos.y)
+	var region := _bounds(drag_south if dragging else south)
+	var pos := region.position+((p-rect.position)/rect.size).clamp(Vector2.ZERO,Vector2.ONE)*region.size
+	return game.road.lake.ground(pos.x,pos.y)
 
 func _passable(p: Vector3) -> bool:
+	if p.z>=Region.Lake.START:
+		return Region.Lake.passable(Vector2(p.x,p.z))
 	return absf(p.z+40.)>=10. or absf(p.x)<=7. or absf(absf(p.x)-51.)<=2.
 
 func _survey_input(event: InputEvent) -> bool:
@@ -763,6 +809,7 @@ func _survey_input(event: InputEvent) -> bool:
 		drag_start = p
 		dragging = false
 		from_atlas = key=="atlas"
+		drag_south = south
 		drag_area = targets.atlas if from_atlas else targets.map.grow(-5.)
 		var center := _map_pos(drag_area,game.survey_point if game.survey else game.look)
 		drag_offset = center-p if center.distance_to(p)<10. else Vector2.ZERO
@@ -773,6 +820,8 @@ func _pin(p: Vector2) -> void:
 	var key := _at(p)
 	if key=="map":
 		game.toggle_map()
+	elif key=="other_shore":
+		south = not south
 	elif key=="clear":
 		game.waypoint = Vector3.INF
 	elif key=="atlas":
@@ -781,13 +830,17 @@ func _pin(p: Vector2) -> void:
 		if not _passable(pos):
 			return
 		game.waypoint = pos
-		for site in Region.CAMPS+Region.CHESTS+Region.MARKS+[Region.VAULT]:
+		for site in Region.CAMPS+Region.CHESTS+Region.MARKS+[Region.VAULT,Region.Lake.PIER]+game.road.lake.sites:
 			if game.waypoint.distance_to(site)<4.:
 				game.waypoint = site
 				break
 		game.toggle_map()
 
 func _atlas(full: bool) -> void:
+	if map_pointer!=-1 and dragging:
+		south = drag_south
+	elif not full:
+		south = (game.survey_point.z if game.survey else hero.position.z)>=Region.Lake.START
 	var rect := Rect2(wide-170,123,144,137)
 	var c := size*.5
 	if full:
@@ -796,19 +849,52 @@ func _atlas(full: bool) -> void:
 		targets.atlas = rect
 		var col := c+Vector2(193,-207)
 		_text(col,"山 河 图",36,GOLD,false,true)
-		_text(col+Vector2(0,48),"土之国   /   "+_district(),18)
-		_text(col+Vector2(0,101),"据点   %d / %d"%[game.cleared.size(),Region.CAMPS.size()],19,GOLD)
-		for i in 5:
+		_text(col+Vector2(0,48),"土之国   /   "+("镜湖南境" if south else "照影江"),18)
+		_text(col+Vector2(0,101),"风灯   %d / 3"%game.light_count() if south else "据点   %d / %d"%[game.cleared.size(),Region.CAMPS.size()],19,GOLD)
+		if south:
+			for i in 3:
+				var pt := col+Vector2(7,147+i*38)
+				_gem(pt,7,[GOLD,CYAN,Color.WHITE][i])
+				_text(pt+Vector2(21,6),["未燃风灯","已燃风灯","行者"][i],17)
+		for i in (0 if south else 5):
 			var pt := col+Vector2(7,147+i*38)
 			_gem(pt,7,[Color("fa7650"),Color("83c5a4"),GOLD,CYAN,Color.WHITE][i])
 			_text(pt+Vector2(21,6),["敌营","已肃清","祈愿","宝箱","行者"][i],17)
 		_button("map",Rect2(c+Vector2(363,-248),Vector2(48,46)),"×")
+		_button("other_shore",Rect2(col+Vector2(0,314),Vector2(162,40)),"北望照影江" if south else "南下镜湖")
 		if game.waypoint!=Vector3.INF:
 			_button("clear",Rect2(col+Vector2(0,357),Vector2(162,42)),"取消标记")
-		_text(col+Vector2(0,453),"负岳殿已开" if game.cleared.size()>=game.SEALS else "任破三阵，开启负岳殿",18,GOLD)
+		var note := "负岳殿已开" if game.cleared.size()>=game.SEALS else "任破三阵，开启负岳殿"
+		if south:
+			note = "三灯重明" if game.light_count()==3 else "三灯重明，得流光晶"
+		_text(col+Vector2(0,453),note,18,GOLD)
 	else:
 		targets.map = rect.grow(5.)
 	draw_rect(rect.grow(4.),INK)
+	if south:
+		_lake_atlas(rect,full)
+	else:
+		_river_atlas(rect,full)
+	_markers(rect,full)
+
+func _lake_atlas(rect: Rect2, full: bool) -> void:
+	draw_texture_rect(game.road.lake.atlas,rect,false)
+	draw_rect(rect,Color(GOLD,.7),false)
+	if full:
+		_text(_map_pos(rect,Vector3(0,0,128)),"镜  湖",27,PALE,true,true)
+		_text(_map_pos(rect,Vector3(0,0,64)),"南山古道",18,PALE,true,true)
+		var tower := _map_pos(rect,Vector3(-7.,0,151.))
+		draw_circle(tower,24.,Color("76694f"))
+		draw_circle(tower,20.,Color("809668"))
+		_text(tower+Vector2(0,6),"塔",18,PALE,true,true)
+		draw_line(_map_pos(rect,Vector3(29.,0,140.)),_map_pos(rect,Vector3(41.,0,140.)),Color("754b2e"),10.)
+	for i in Region.Lake.SITES.size():
+		var pt := _map_pos(rect,game.road.lake.sites[i])
+		_gem(pt,10 if full else 5,CYAN if game.lit(i) else GOLD)
+		if full:
+			_text(pt+Vector2(0,33),Region.Lake.NAMES[i],20,PALE,true,true)
+
+func _river_atlas(rect: Rect2,full: bool) -> void:
 	# Match the hand-painted banks to the playable water mask.
 	var banks := [0.,.371795,.5,1.]
 	var source := [0.,.412,.5,1.]
@@ -842,6 +928,7 @@ func _atlas(full: bool) -> void:
 	var door := _map_pos(rect,Region.VAULT)
 	_gem(door,11. if full else 6.,GOLD if game.cleared.size()>=game.SEALS else Color("959c97"))
 	if full:
+		_text(_map_pos(rect,Vector3(0,0,44)),"南至镜湖",16,GOLD,true,true)
 		_text(door+Vector2(0,31),"负岳殿",20,GOLD,true,true)
 		_text(river+Vector2(81,41),"照 影 江",19,PALE,true,true)
 		for i in game.road.chests:
@@ -849,26 +936,31 @@ func _atlas(full: bool) -> void:
 		for i in Region.MARKS.size():
 			if game.picks[[0,1,3][i]]<0:
 				_gem(_map_pos(rect,Region.MARKS[i]),7)
-	else:
+
+func _markers(rect: Rect2,full: bool) -> void:
+	if not full:
 		_text(rect.end+Vector2(-72,22),"山河图" if touch else "M   山河图",14,GOLD,true)
 	# Horizon rays never hit the ground; truncate them to a local view cone.
 	var outline := PackedVector2Array()
 	for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN,Vector2.ZERO]:
 		var ray: Vector3 = game.cam.project_ray_normal(size*corner)
 		var origin: Vector3 = game.cam.position
-		var hit := origin+ray*minf(32.,-origin.y/minf(ray.y,-.01))
+		var base: float = game.survey_point.y if game.survey else hero.position.y-.9
+		var hit := origin+ray*clampf((base-origin.y)/minf(ray.y,-.01),0.,32.)
 		outline.append(_map_pos(rect,hit).clamp(rect.position,rect.end))
-	draw_polyline(outline,INK,4.,true)
-	draw_polyline(outline,Color.WHITE if game.survey else GOLD,1.8,true)
-	var here := _map_pos(rect,hero.position)
+	if south==((game.survey_point.z if game.survey else hero.position.z)>=Region.Lake.START):
+		draw_polyline(outline,INK,4.,true)
+		draw_polyline(outline,Color.WHITE if game.survey else GOLD,1.8,true)
+	var here := _map_pos(rect,hero.position).clamp(rect.position,rect.end)
 	if game.waypoint!=Vector3.INF:
-		var mark := _map_pos(rect,game.waypoint)
+		var mark := _map_pos(rect,game.waypoint).clamp(rect.position,rect.end)
 		draw_dashed_line(here,mark,Color("104351"),3.,6.)
 		draw_dashed_line(here,mark,CYAN,1.5,6.)
 		draw_arc(mark,13. if full else 6.,0,TAU,36,INK,5.,true)
 		draw_arc(mark,13. if full else 6.,0,TAU,36,CYAN,2.,true)
-	draw_circle(here,7 if full else 5,INK)
-	draw_circle(here,5 if full else 3,Color.WHITE)
+	if south==(hero.position.z>=Region.Lake.START):
+		draw_circle(here,7 if full else 5,INK)
+		draw_circle(here,5 if full else 3,Color.WHITE)
 
 func _item(p: Vector2, index: int, width: float) -> void:
 	if index==Journey.ICONS.vigil_blade:
